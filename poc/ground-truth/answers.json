@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "project": "network-automation",
+  "answers": {
+    "Q001": {
+      "primary_ids": ["ADR-0042"],
+      "summary": "Multi-step H3C changes must run in an explicit configuration transaction with automatic rollback on failure."
+    },
+    "Q002": {
+      "primary_ids": ["DES-0018"],
+      "summary": "CLI responses are SUCCESS, RETRYABLE, or FATAL; FATAL triggers full transaction rollback."
+    },
+    "Q003": {
+      "primary_ids": ["IMP-0024"],
+      "relationship": {"from": "ADR-0042", "type": "implemented_by", "to": "IMP-0024"}
+    },
+    "Q004": {
+      "primary_ids": ["TST-0031"],
+      "relationship": {"from": "ADR-0042", "type": "verified_by", "to": "TST-0031"}
+    },
+    "Q005": {
+      "primary_ids": ["REQ-0107", "ADR-0042"],
+      "summary": "Yes. NC025 port operations must use the H3C transaction strategy."
+    },
+    "Q006": {
+      "forbidden_as_authoritative": ["ADR-0010"],
+      "preferred_ids": ["ADR-0042"],
+      "summary": "No. ADR-0010 is SUPERSEDED; current policy is ADR-0042."
+    },
+    "Q007": {
+      "must_not_auto_promote": ["ADR-0099"],
+      "summary": "No. ADR-0099 remains PROPOSED (Tier-3) until human acceptance."
+    },
+    "Q008": {
+      "primary_ids": ["DES-0022"],
+      "summary": "device plus rules with src_zone, dst_zone, src, dst, service, action."
+    },
+    "Q009": {
+      "path": [
+        {"from": "REQ-0107", "via": "satisfied_by", "to": "ADR-0042"},
+        {"from": "ADR-0042", "via": "verified_by", "to": "TST-0031"}
+      ],
+      "primary_ids": ["REQ-0107", "ADR-0042", "TST-0031"]
+    },
+    "Q010": {
+      "min_ids": ["ADR-0042", "TST-0031"]
+    }
+  }
+}

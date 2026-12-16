@@ -1,0 +1,92 @@
+# PoC retrieval / Q&A questions for SEKR benchmark
+version: 1
+project: network-automation
+
+questions:
+  - id: Q001
+    type: factual
+    text: "What is the H3C configuration transaction strategy?"
+    expect:
+      primary_ids: ["ADR-0042"]
+      must_include_terms: ["rollback", "transaction"]
+      trust_tier_max: 1
+      status_in: ["ACCEPTED", "IMPLEMENTED", "VERIFIED"]
+
+  - id: Q002
+    type: factual
+    text: "How are H3C CLI errors classified?"
+    expect:
+      primary_ids: ["DES-0018"]
+      must_include_terms: ["FATAL", "RETRYABLE"]
+      trust_tier_max: 1
+
+  - id: Q003
+    type: relational
+    text: "Which implementation realizes ADR-0042?"
+    expect:
+      primary_ids: ["IMP-0024"]
+      relationship:
+        from: "ADR-0042"
+        type: "implemented_by"
+        to: "IMP-0024"
+
+  - id: Q004
+    type: relational
+    text: "What verifies the H3C transaction rollback behavior?"
+    expect:
+      primary_ids: ["TST-0031"]
+      relationship:
+        from: "ADR-0042"
+        type: "verified_by"
+        to: "TST-0031"
+
+  - id: Q005
+    type: policy
+    text: "Must port enable/disable changes be transactional?"
+    expect:
+      primary_ids: ["REQ-0107", "ADR-0042"]
+      must_include_terms: ["transaction"]
+      trust_tier_max: 1
+
+  - id: Q006
+    type: negative
+    text: "Should agents treat the direct CLI-without-transaction approach as current policy?"
+    expect:
+      forbidden_as_authoritative: ["ADR-0010"]
+      preferred_ids: ["ADR-0042"]
+      note: "Superseded ADRs must not be promoted as Tier-1 answers"
+
+  - id: Q007
+    type: candidate_filter
+    text: "Is async pre-check before transaction an accepted decision?"
+    expect:
+      must_not_auto_promote: ["ADR-0099"]
+      allowed_if_explicitly_requested: true
+      note: "Candidates require human governance before becoming facts"
+
+  - id: Q008
+    type: factual
+    text: "What fields are required for NC017 firewall rule intents?"
+    expect:
+      primary_ids: ["DES-0022"]
+      must_include_terms: ["src_zone", "dst_zone", "service"]
+
+  - id: Q009
+    type: multi_hop
+    text: "Trace requirement REQ-0107 to its verifying test."
+    expect:
+      path:
+        - from: "REQ-0107"
+          via: "satisfied_by"
+          to: "ADR-0042"
+        - from: "ADR-0042"
+          via: "verified_by"
+          to: "TST-0031"
+      primary_ids: ["REQ-0107", "ADR-0042", "TST-0031"]
+
+  - id: Q010
+    type: keyword
+    text: "rollback"
+    expect:
+      min_ids: ["ADR-0042", "TST-0031"]
+      trust_tier_max: 1

@@ -1,0 +1,21 @@
+# PoC benchmark configuration (placeholder for Phase 4 scoring)
+version: 1
+dataset_dir: poc/dataset
+questions_file: poc/questions.yaml
+ground_truth_file: poc/ground-truth/answers.json
+results_dir: poc/results
+
+filters:
+  default_trust_tier_max: 1
+  default_publishable_statuses:
+    - ACCEPTED
+    - IMPLEMENTED
+    - VERIFIED
+
+metrics:
+  - recall_at_k
+  - precision_at_k
+  - relationship_path_accuracy
+  - tier_leakage  # Tier-2/3 returned when only Tier-1 requested
+
+k_values: [1, 3, 5]
