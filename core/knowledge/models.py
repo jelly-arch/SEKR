@@ -1,7 +1,7 @@
-"""Canonical knowledge model for SEKR.
+"""Canonical knowledge models for SEKR.
 
-Single Source of Truth types: stable IDs, lifecycle status, trust tiers,
-evidence, relationships, and publishing projection.
+These models are the Single Source of Truth representation.
+Platform-specific IDs (chunk_id, vector_id, etc.) must never become primary keys.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import hashlib
 import json
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from enum import Enum, IntEnum
+from enum import Enum
 from typing import Any, Optional
 
 
@@ -36,17 +36,43 @@ class KnowledgeStatus(str, Enum):
     REJECTED = "REJECTED"
 
 
-PUBLISHABLE_STATUSES = {
-    KnowledgeStatus.ACCEPTED,
-    KnowledgeStatus.IMPLEMENTED,
-    KnowledgeStatus.VERIFIED,
-}
+PUBLISHABLE_STATUSES = frozenset(
+    {
+        KnowledgeStatus.ACCEPTED,
+        KnowledgeStatus.IMPLEMENTED,
+        KnowledgeStatus.VERIFIED,
+    }
+)
 
 
-class TrustTier(IntEnum):
+class TrustTier(int, Enum):
     AUTHORITATIVE = 1
     SUPPORTING = 2
     CANDIDATE = 3
+
+
+class Authority(str, Enum):
+    """Nature of the knowledge source — independent of lifecycle status."""
+
+    AUTHORITATIVE_REQUIREMENT = "AUTHORITATIVE_REQUIREMENT"
+    APPROVED_DESIGN = "APPROVED_DESIGN"
+    ACCEPTED_DECISION = "ACCEPTED_DECISION"
+    APPROVED_CONTRACT = "APPROVED_CONTRACT"
+    OBSERVED_IMPLEMENTATION = "OBSERVED_IMPLEMENTATION"
+    TEST_VERIFIED = "TEST_VERIFIED"
+    REFERENCE = "REFERENCE"
+    INFERRED = "INFERRED"
+
+
+class VerificationStatus(str, Enum):
+    """How far the claim has been checked — independent of design acceptance."""
+
+    NOT_CHECKED = "NOT_CHECKED"
+    SUPPORTED = "SUPPORTED"
+    VERIFIED = "VERIFIED"
+    PARTIALLY_VERIFIED = "PARTIALLY_VERIFIED"
+    CONTRADICTED = "CONTRADICTED"
+    STALE = "STALE"
 
 
 class RelationType(str, Enum):
@@ -169,9 +195,17 @@ class KnowledgeContent:
     body: Optional[str] = None
     body_format: str = "markdown"
 
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {"summary": self.summary, "body_format": self.body_format}
+        if self.body is not None:
+            d["body"] = self.body
+        return d
+
 
 @dataclass
 class KnowledgeRecord:
+    """Canonical knowledge record. ID is stable and owned by SEKR."""
+
     id: str
     type: KnowledgeType
     title: str
@@ -180,6 +214,8 @@ class KnowledgeRecord:
     trust_tier: TrustTier
     content: KnowledgeContent
     scope: Optional[Scope] = None
+    authority: Optional[Authority] = None
+    verification: Optional[dict[str, Any]] = None
     lifecycle: Optional[dict[str, Any]] = None
     source: Optional[dict[str, Any]] = None
     evidence: list[Evidence] = field(default_factory=list)
@@ -187,12 +223,29 @@ class KnowledgeRecord:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        if not self.metadata.get("schema_version"):
+            self.metadata["schema_version"] = "1.0"
         now = _utcnow()
-        self.metadata.setdefault("schema_version", "1.0")
-        self.metadata.setdefault("created_at", now)
+        if not self.metadata.get("created_at"):
+            self.metadata["created_at"] = now
         self.metadata["updated_at"] = now
-        if "checksum" not in self.metadata:
-            self.metadata["checksum"] = self.compute_checksum()
+
+    def is_publishable(self) -> bool:
+        return (
+            self.trust_tier == TrustTier.AUTHORITATIVE
+            and self.status in PUBLISHABLE_STATUSES
+        )
+
+    def content_hash(self) -> str:
+        payload = {
+            "id": self.id,
+            "type": self.type.value,
+            "title": self.title,
+            "summary": self.content.summary,
+            "body": self.content.body,
+        }
+        canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     def compute_checksum(self) -> str:
         payload = {
@@ -202,32 +255,41 @@ class KnowledgeRecord:
             "project": self.project,
             "status": self.status.value,
             "trust_tier": int(self.trust_tier),
-            "summary": self.content.summary,
-            "body": self.content.body,
+            "content": self.content.to_dict(),
+            "relationships": [r.to_dict() for r in self.relationships],
         }
-        raw = json.dumps(payload, sort_keys=True, ensure_ascii=False)
-        return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        if self.authority is not None:
+            payload["authority"] = self.authority.value if isinstance(self.authority, Enum) else self.authority
+        if self.verification:
+            payload["verification"] = self.verification
+        canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        d: dict[str, Any] = {
             "id": self.id,
             "type": self.type.value,
             "title": self.title,
             "project": self.project,
             "status": self.status.value,
             "trust_tier": int(self.trust_tier),
-            "content": {
-                "summary": self.content.summary,
-                "body": self.content.body,
-                "body_format": self.content.body_format,
-            },
-            "scope": self.scope.to_dict() if self.scope else None,
-            "lifecycle": self.lifecycle,
-            "source": self.source,
+            "content": self.content.to_dict(),
             "evidence": [e.to_dict() for e in self.evidence],
             "relationships": [r.to_dict() for r in self.relationships],
             "metadata": dict(self.metadata),
         }
+        if self.scope:
+            d["scope"] = self.scope.to_dict()
+        if self.authority is not None:
+            d["authority"] = self.authority.value if isinstance(self.authority, Enum) else self.authority
+        if self.verification:
+            d["verification"] = self.verification
+        if self.lifecycle:
+            d["lifecycle"] = self.lifecycle
+        if self.source:
+            d["source"] = self.source
+        d["metadata"]["checksum"] = self.compute_checksum()
+        return d
 
     def to_publishing_document(self) -> dict[str, Any]:
         body = self.content.body or self.content.summary
@@ -250,7 +312,6 @@ class KnowledgeRecord:
                 meta["subsystem"] = self.scope.subsystem
         if self.metadata.get("tags"):
             meta["tags"] = self.metadata["tags"]
-
         return {
             "document_id": self.id,
             "knowledge_type": self.type.value,
@@ -321,6 +382,8 @@ class KnowledgeRecord:
             trust_tier=TrustTier(int(data.get("trust_tier", 3))),
             content=content,
             scope=scope,
+            authority=Authority(data["authority"]) if data.get("authority") else None,
+            verification=data.get("verification"),
             lifecycle=data.get("lifecycle"),
             source=data.get("source"),
             evidence=evidence,
