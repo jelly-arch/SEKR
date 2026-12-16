@@ -1,7 +1,7 @@
-"""Canonical knowledge models for SEKR.
+"""Canonical knowledge model for SEKR.
 
-These models are the Single Source of Truth representation.
-Platform-specific IDs (chunk_id, vector_id, etc.) must never become primary keys.
+Single Source of Truth types: stable IDs, lifecycle status, trust tiers,
+evidence, relationships, and publishing projection.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import hashlib
 import json
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from enum import Enum
+from enum import Enum, IntEnum
 from typing import Any, Optional
 
 
@@ -36,24 +36,22 @@ class KnowledgeStatus(str, Enum):
     REJECTED = "REJECTED"
 
 
-# Statuses that are eligible for Tier-1 authoritative publication by default
-PUBLISHABLE_STATUSES = frozenset(
-    {
-        KnowledgeStatus.ACCEPTED,
-        KnowledgeStatus.IMPLEMENTED,
-        KnowledgeStatus.VERIFIED,
-    }
-)
+PUBLISHABLE_STATUSES = {
+    KnowledgeStatus.ACCEPTED,
+    KnowledgeStatus.IMPLEMENTED,
+    KnowledgeStatus.VERIFIED,
+}
 
 
-class TrustTier(int, Enum):
-    AUTHORITATIVE = 1  # Tier 1
-    SUPPORTING = 2  # Tier 2
-    CANDIDATE = 3  # Tier 3
+class TrustTier(IntEnum):
+    AUTHORITATIVE = 1
+    SUPPORTING = 2
+    CANDIDATE = 3
 
 
 class RelationType(str, Enum):
     CONSTRAINS = "constrains"
+    CONSTRAINED_BY = "constrained_by"
     IMPLEMENTS = "implements"
     IMPLEMENTED_BY = "implemented_by"
     VERIFIES = "verifies"
@@ -64,6 +62,8 @@ class RelationType(str, Enum):
     RELATED_TO = "related_to"
     DERIVED_FROM = "derived_from"
     CONFLICTS_WITH = "conflicts_with"
+    SATISFIES = "satisfies"
+    SATISFIED_BY = "satisfied_by"
 
 
 class EvidenceType(str, Enum):
@@ -73,6 +73,33 @@ class EvidenceType(str, Enum):
     REVIEW = "REVIEW"
     METRIC = "METRIC"
     OTHER = "OTHER"
+
+
+_EVIDENCE_ALIASES = {
+    "document": EvidenceType.DOCUMENT,
+    "doc": EvidenceType.DOCUMENT,
+    "code": EvidenceType.CODE_REF,
+    "code_ref": EvidenceType.CODE_REF,
+    "test": EvidenceType.TEST_RESULT,
+    "test_result": EvidenceType.TEST_RESULT,
+    "meeting": EvidenceType.REVIEW,
+    "review": EvidenceType.REVIEW,
+    "metric": EvidenceType.METRIC,
+}
+
+
+def parse_evidence_type(value: str | EvidenceType) -> EvidenceType:
+    if isinstance(value, EvidenceType):
+        return value
+    key = str(value).strip()
+    try:
+        return EvidenceType(key)
+    except ValueError:
+        pass
+    alias = _EVIDENCE_ALIASES.get(key.lower())
+    if alias is not None:
+        return alias
+    return EvidenceType.OTHER
 
 
 def _utcnow() -> str:
@@ -142,17 +169,9 @@ class KnowledgeContent:
     body: Optional[str] = None
     body_format: str = "markdown"
 
-    def to_dict(self) -> dict[str, Any]:
-        d: dict[str, Any] = {"summary": self.summary, "body_format": self.body_format}
-        if self.body is not None:
-            d["body"] = self.body
-        return d
-
 
 @dataclass
 class KnowledgeRecord:
-    """Canonical knowledge record. ID is stable and owned by SEKR."""
-
     id: str
     type: KnowledgeType
     title: str
@@ -168,22 +187,14 @@ class KnowledgeRecord:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if not self.metadata.get("schema_version"):
-            self.metadata["schema_version"] = "1.0"
         now = _utcnow()
-        if not self.metadata.get("created_at"):
-            self.metadata["created_at"] = now
+        self.metadata.setdefault("schema_version", "1.0")
+        self.metadata.setdefault("created_at", now)
         self.metadata["updated_at"] = now
-
-    def is_publishable(self) -> bool:
-        """Whether this record should be published as authoritative by default."""
-        return (
-            self.trust_tier == TrustTier.AUTHORITATIVE
-            and self.status in PUBLISHABLE_STATUSES
-        )
+        if "checksum" not in self.metadata:
+            self.metadata["checksum"] = self.compute_checksum()
 
     def compute_checksum(self) -> str:
-        """SHA-256 over normalized publishable content for idempotent upserts."""
         payload = {
             "id": self.id,
             "type": self.type.value,
@@ -191,45 +202,47 @@ class KnowledgeRecord:
             "project": self.project,
             "status": self.status.value,
             "trust_tier": int(self.trust_tier),
-            "content": self.content.to_dict(),
-            "relationships": [r.to_dict() for r in self.relationships],
+            "summary": self.content.summary,
+            "body": self.content.body,
         }
-        canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-        return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        raw = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+        return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     def to_dict(self) -> dict[str, Any]:
-        d: dict[str, Any] = {
+        return {
             "id": self.id,
             "type": self.type.value,
             "title": self.title,
             "project": self.project,
             "status": self.status.value,
             "trust_tier": int(self.trust_tier),
-            "content": self.content.to_dict(),
+            "content": {
+                "summary": self.content.summary,
+                "body": self.content.body,
+                "body_format": self.content.body_format,
+            },
+            "scope": self.scope.to_dict() if self.scope else None,
+            "lifecycle": self.lifecycle,
+            "source": self.source,
             "evidence": [e.to_dict() for e in self.evidence],
             "relationships": [r.to_dict() for r in self.relationships],
             "metadata": dict(self.metadata),
         }
-        if self.scope:
-            d["scope"] = self.scope.to_dict()
-        if self.lifecycle:
-            d["lifecycle"] = self.lifecycle
-        if self.source:
-            d["source"] = self.source
-        d["metadata"]["checksum"] = self.compute_checksum()
-        return d
 
     def to_publishing_document(self) -> dict[str, Any]:
-        """Convert to the platform-agnostic publishing contract."""
         body = self.content.body or self.content.summary
         meta = {
             "schema_version": self.metadata.get("schema_version", "1.0"),
             "updated_at": self.metadata.get("updated_at"),
         }
-        if self.source and self.source.get("documents"):
-            first = self.source["documents"][0]
-            meta["source_path"] = first.get("path")
-            meta["source_revision"] = first.get("revision")
+        if self.source and isinstance(self.source, dict):
+            if self.source.get("path"):
+                meta["source_path"] = self.source.get("path")
+            docs = self.source.get("documents")
+            if docs:
+                first = docs[0]
+                meta["source_path"] = first.get("path")
+                meta["source_revision"] = first.get("revision")
         if self.scope:
             if self.scope.system:
                 meta["system"] = self.scope.system
@@ -261,13 +274,28 @@ class KnowledgeRecord:
         )
         scope = None
         if data.get("scope"):
-            scope = Scope(**{k: data["scope"].get(k) for k in ("system", "subsystem", "module", "component")})
+            raw_scope = data["scope"]
+
+            def _one(key: str, plural: str):
+                if raw_scope.get(key):
+                    return raw_scope.get(key)
+                vals = raw_scope.get(plural)
+                if isinstance(vals, list) and vals:
+                    return str(vals[0])
+                return None
+
+            scope = Scope(
+                system=_one("system", "systems"),
+                subsystem=_one("subsystem", "subsystems"),
+                module=_one("module", "modules"),
+                component=_one("component", "components"),
+            )
 
         evidence = []
         for e in data.get("evidence") or []:
             evidence.append(
                 Evidence(
-                    type=EvidenceType(e["type"]),
+                    type=parse_evidence_type(e["type"]),
                     reference=e["reference"],
                     description=e.get("description"),
                     verified_at=e.get("verified_at"),
