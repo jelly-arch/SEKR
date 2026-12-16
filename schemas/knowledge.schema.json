@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sekr.dev/schemas/knowledge.schema.json",
+  "title": "SEKR Knowledge Record",
+  "description": "Canonical knowledge record managed by SEKR. Stable ID is the primary key across all platforms.",
+  "type": "object",
+  "required": ["id", "type", "title", "project", "status", "trust_tier", "content", "metadata"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z]{2,5}-[0-9]{4,}$",
+      "description": "Stable knowledge ID, e.g. ADR-0042, REQ-0010, DES-0018"
+    },
+    "type": {
+      "type": "string",
+      "enum": ["ADR", "REQUIREMENT", "DESIGN", "IMPLEMENTATION", "TEST", "INTERFACE", "DECISION", "OTHER"],
+      "description": "Knowledge type"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "project": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Project identifier, e.g. network-automation"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "system": { "type": "string" },
+        "subsystem": { "type": "string" },
+        "module": { "type": "string" },
+        "component": { "type": "string" }
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "PROPOSED",
+        "UNDER_REVIEW",
+        "ACCEPTED",
+        "IMPLEMENTED",
+        "VERIFIED",
+        "DEPRECATED",
+        "SUPERSEDED",
+        "REJECTED"
+      ],
+      "description": "Lifecycle status. Only ACCEPTED/IMPLEMENTED/VERIFIED are published as Tier-1 by default."
+    },
+    "trust_tier": {
+      "type": "integer",
+      "enum": [1, 2, 3],
+      "description": "1=Authoritative, 2=Supporting, 3=Candidate"
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": { "type": "string" },
+        "effective_from": { "type": "string", "format": "date" },
+        "effective_to": { "type": ["string", "null"], "format": "date" },
+        "superseded_by": { "type": ["string", "null"] }
+      }
+    },
+    "content": {
+      "type": "object",
+      "required": ["summary"],
+      "additionalProperties": false,
+      "properties": {
+        "summary": { "type": "string", "minLength": 1 },
+        "body": { "type": "string", "description": "Full markdown body" },
+        "body_format": { "type": "string", "enum": ["markdown", "plaintext"], "default": "markdown" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "documents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {
+              "path": { "type": "string" },
+              "section": { "type": "string" },
+              "revision": { "type": "string" },
+              "url": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "reference"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["TEST_RESULT", "CODE_REF", "DOCUMENT", "REVIEW", "METRIC", "OTHER"]
+          },
+          "reference": { "type": "string" },
+          "description": { "type": "string" },
+          "verified_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "target"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "constrains",
+              "implements",
+              "implemented_by",
+              "verifies",
+              "verified_by",
+              "depends_on",
+              "supersedes",
+              "superseded_by",
+              "related_to",
+              "derived_from",
+              "conflicts_with"
+            ]
+          },
+          "target": { "type": "string", "description": "Target knowledge ID" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["schema_version", "created_at", "updated_at"],
+      "additionalProperties": true,
+      "properties": {
+        "schema_version": { "type": "string", "const": "1.0" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "created_by": { "type": "string" },
+        "updated_by": { "type": "string" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "checksum": {
+          "type": "string",
+          "description": "sha256 of normalized publishable content"
+        }
+      }
+    }
+  }
+}
