@@ -110,7 +110,6 @@ class KnowledgeStore:
 
     def _init_db(self) -> None:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        # Split execution: some environments fail on large executescript + PRAGMA.
         statements = [s.strip() for s in SCHEMA_SQL.split(";") if s.strip()]
         conn = sqlite3.connect(str(self.db_path))
         try:
@@ -135,7 +134,6 @@ class KnowledgeStore:
             conn.close()
 
     def upsert(self, record: KnowledgeRecord) -> KnowledgeRecord:
-        """Insert or update a knowledge record (idempotent by id)."""
         data = record.to_dict()
         checksum = data["metadata"].get("checksum") or record.compute_checksum()
         created_at = data["metadata"].get("created_at")
@@ -229,7 +227,6 @@ class KnowledgeStore:
             return self._row_to_record(conn, row)
 
     def delete(self, knowledge_id: str) -> bool:
-        """Hard delete from canonical store. Prefer status change in most cases."""
         with self._conn() as conn:
             cur = conn.execute("DELETE FROM knowledge WHERE id = ?", (knowledge_id,))
             return cur.rowcount > 0
@@ -272,7 +269,6 @@ class KnowledgeStore:
     def list_publishable(
         self, project: Optional[str] = None, limit: int = 1000
     ) -> list[KnowledgeRecord]:
-        """Records that should be pushed to platforms as Tier-1 by default."""
         statuses = [s.value for s in PUBLISHABLE_STATUSES]
         return self.list(
             project=project,
@@ -284,7 +280,6 @@ class KnowledgeStore:
     def get_related(
         self, knowledge_id: str, rel_types: Optional[Iterable[str]] = None
     ) -> list[dict[str, Any]]:
-        """Return outgoing relationships (and optionally filter by type)."""
         with self._conn() as conn:
             if rel_types:
                 placeholders = ",".join("?" * len(list(rel_types)))
@@ -313,7 +308,6 @@ class KnowledgeStore:
     def get_incoming(
         self, knowledge_id: str, rel_types: Optional[Iterable[str]] = None
     ) -> list[dict[str, Any]]:
-        """Return incoming relationships (who points to this id)."""
         with self._conn() as conn:
             if rel_types:
                 placeholders = ",".join("?" * len(list(rel_types)))
@@ -429,3 +423,107 @@ class KnowledgeStore:
                 (limit,),
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def mark_event_status(
+        self,
+        event_id: str,
+        status: str,
+        *,
+        last_error: str | None = None,
+        increment_retry: bool = False,
+        expected_statuses: tuple[str, ...] | None = None,
+    ) -> bool:
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        with self._conn() as conn:
+            if expected_statuses:
+                placeholders = ",".join("?" * len(expected_statuses))
+                row = conn.execute(
+                    f"SELECT status FROM publishing_events WHERE event_id = ? AND status IN ({placeholders})",
+                    (event_id, *expected_statuses),
+                ).fetchone()
+                if not row:
+                    return False
+            if increment_retry:
+                conn.execute(
+                    """
+                    UPDATE publishing_events
+                    SET status = ?, last_error = ?, retry_count = retry_count + 1, updated_at = ?
+                    WHERE event_id = ?
+                    """,
+                    (status, last_error, now, event_id),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE publishing_events
+                    SET status = ?, last_error = COALESCE(?, last_error), updated_at = ?
+                    WHERE event_id = ?
+                    """,
+                    (status, last_error, now, event_id),
+                )
+            return True
+
+    def list_events_by_status(self, status: str, limit: int = 50) -> list[dict]:
+        with self._conn() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM publishing_events
+                WHERE status = ?
+                ORDER BY updated_at DESC
+                LIMIT ?
+                """,
+                (status, limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def reset_event(self, event_id: str, status: str = "PENDING") -> bool:
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        with self._conn() as conn:
+            cur = conn.execute(
+                """
+                UPDATE publishing_events
+                SET status = ?, retry_count = 0, last_error = NULL, updated_at = ?
+                WHERE event_id = ?
+                """,
+                (status, now, event_id),
+            )
+            return cur.rowcount > 0
+
+    def get_platform_sync_state(self, knowledge_id: str, platform: str) -> dict | None:
+        with self._conn() as conn:
+            row = conn.execute(
+                """
+                SELECT * FROM platform_sync_state
+                WHERE knowledge_id = ? AND platform = ?
+                """,
+                (knowledge_id, platform),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def upsert_platform_sync_state(
+        self,
+        knowledge_id: str,
+        platform: str,
+        last_checksum: str | None,
+        last_status: str,
+        last_synced_at: str,
+        platform_ref: str | None = None,
+    ) -> None:
+        with self._conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO platform_sync_state (
+                    knowledge_id, platform, last_checksum, last_status, last_synced_at, platform_ref
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(knowledge_id, platform) DO UPDATE SET
+                    last_checksum = excluded.last_checksum,
+                    last_status = excluded.last_status,
+                    last_synced_at = excluded.last_synced_at,
+                    platform_ref = excluded.platform_ref
+                """,
+                (knowledge_id, platform, last_checksum, last_status, last_synced_at, platform_ref),
+            )
