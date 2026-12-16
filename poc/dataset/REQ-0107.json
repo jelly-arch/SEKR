@@ -1,0 +1,37 @@
+{
+  "id": "REQ-0107",
+  "type": "REQUIREMENT",
+  "title": "Port Enable/Disable Must Be Transactional",
+  "project": "network-automation",
+  "status": "ACCEPTED",
+  "trust_tier": 1,
+  "content": {
+    "summary": "NC025 port enable/disable operations on H3C access switches must execute inside a configuration transaction and support scheduled windows.",
+    "body": "## Requirement\nWhen an NCR includes intent NC025 (Enable/Disable Ports):\n- Commands are generated per port/device.\n- Execution uses the H3C transaction strategy (ADR-0042).\n- Optional schedule window is honored by the orchestrator.\n\n## Acceptance\n- Partial failure does not leave mixed port states.\n- Evidence of commit/rollback is stored on the ticket.",
+    "body_format": "markdown"
+  },
+  "scope": {
+    "systems": ["ncr-orchestrator", "h3c-comware"],
+    "modules": ["nc025-intent", "transaction-executor"]
+  },
+  "source": {
+    "kind": "requirement",
+    "path": "docs/requirements/REQ-0107-port-transactional.md",
+    "repo": "network-automation"
+  },
+  "metadata": {
+    "tags": ["nc025", "port", "transaction", "requirement"],
+    "owners": ["netops-product"]
+  },
+  "evidence": [
+    {
+      "type": "document",
+      "reference": "docs/requirements/REQ-0107-port-transactional.md",
+      "description": "Product requirement"
+    }
+  ],
+  "relationships": [
+    {"type": "satisfied_by", "target": "ADR-0042", "note": "Transaction policy"},
+    {"type": "satisfied_by", "target": "IMP-0024", "note": "Executor implementation"}
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "IMP-0024",
+  "type": "IMPLEMENTATION",
+  "title": "H3C Transaction Executor",
+  "project": "network-automation",
+  "status": "IMPLEMENTED",
+  "trust_tier": 1,
+  "content": {
+    "summary": "Python module that opens H3C config transaction, applies command batches, commits or rolls back based on CLI classifier.",
+    "body": "## Module\n`netops/h3c/transaction_executor.py`\n\n## Public API\n- `run_transaction(session, batches: list[list[str]]) -> TransactionResult`\n- On any FATAL classification: `rollback` then raise `TransactionAborted`\n- Post-commit verification hook optional\n\n## Dependencies\nUses DES-0018 error classifier and ADR-0042 policy.",
+    "body_format": "markdown"
+  },
+  "scope": {
+    "systems": ["h3c-comware", "ncr-orchestrator"],
+    "modules": ["transaction-executor"],
+    "paths": ["netops/h3c/transaction_executor.py"]
+  },
+  "source": {
+    "kind": "code",
+    "path": "netops/h3c/transaction_executor.py",
+    "repo": "network-automation"
+  },
+  "metadata": {
+    "tags": ["h3c", "implementation", "transaction"],
+    "owners": ["netops-platform"],
+    "language": "python"
+  },
+  "evidence": [
+    {
+      "type": "code",
+      "reference": "netops/h3c/transaction_executor.py",
+      "description": "Implementation source"
+    }
+  ],
+  "relationships": [
+    {"type": "implements", "target": "ADR-0042"},
+    {"type": "implements", "target": "DES-0018"},
+    {"type": "verified_by", "target": "TST-0031"}
+  ]
+}

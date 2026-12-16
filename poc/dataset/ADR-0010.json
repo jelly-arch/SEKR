@@ -1,0 +1,36 @@
+{
+  "id": "ADR-0010",
+  "type": "ADR",
+  "title": "Direct CLI Without Transaction (Superseded)",
+  "project": "network-automation",
+  "status": "SUPERSEDED",
+  "trust_tier": 2,
+  "content": {
+    "summary": "Legacy decision to apply H3C CLI commands sequentially without a configuration transaction. Superseded by ADR-0042 after a production incident.",
+    "body": "## Status\nSUPERSEDED by ADR-0042.\n\n## Original decision\nFire-and-forget CLI batches for speed.\n\n## Why superseded\nPartial application caused inconsistent port and ACL state in production.",
+    "body_format": "markdown"
+  },
+  "scope": {
+    "systems": ["h3c-comware"]
+  },
+  "source": {
+    "kind": "adr",
+    "path": "docs/adr/ADR-0010-direct-cli.md",
+    "repo": "network-automation"
+  },
+  "metadata": {
+    "tags": ["h3c", "legacy", "superseded"],
+    "owners": ["netops-platform"],
+    "superseded_by": "ADR-0042"
+  },
+  "evidence": [
+    {
+      "type": "document",
+      "reference": "docs/adr/ADR-0010-direct-cli.md",
+      "description": "Legacy ADR"
+    }
+  ],
+  "relationships": [
+    {"type": "superseded_by", "target": "ADR-0042"}
+  ]
+}

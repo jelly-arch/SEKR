@@ -1,0 +1,38 @@
+{
+  "id": "TST-0031",
+  "type": "TEST",
+  "title": "H3C Transaction Rollback Test",
+  "project": "network-automation",
+  "status": "VERIFIED",
+  "trust_tier": 1,
+  "content": {
+    "summary": "Integration test verifies that a mid-batch CLI FATAL error triggers full configuration rollback and leaves device config unchanged.",
+    "body": "## Scenario\n1. Snapshot running config.\n2. Start transaction; apply batch A (valid).\n3. Inject FATAL on batch B.\n4. Expect rollback and config hash equal to snapshot.\n\n## Coverage\nADR-0042 rollback path; DES-0018 FATAL classification.",
+    "body_format": "markdown"
+  },
+  "scope": {
+    "systems": ["h3c-comware"],
+    "modules": ["transaction-executor"],
+    "paths": ["tests/integration/test_h3c_rollback.py"]
+  },
+  "source": {
+    "kind": "test",
+    "path": "tests/integration/test_h3c_rollback.py",
+    "repo": "network-automation"
+  },
+  "metadata": {
+    "tags": ["h3c", "rollback", "integration-test"],
+    "owners": ["netops-platform"]
+  },
+  "evidence": [
+    {
+      "type": "test",
+      "reference": "tests/integration/test_h3c_rollback.py",
+      "description": "Pytest integration case"
+    }
+  ],
+  "relationships": [
+    {"type": "verifies", "target": "ADR-0042"},
+    {"type": "verifies", "target": "IMP-0024"}
+  ]
+}

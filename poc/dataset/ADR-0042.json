@@ -1,0 +1,48 @@
+{
+  "id": "ADR-0042",
+  "type": "ADR",
+  "title": "H3C Configuration Transaction Strategy",
+  "project": "network-automation",
+  "status": "ACCEPTED",
+  "trust_tier": 1,
+  "content": {
+    "summary": "All multi-step H3C configuration changes MUST run inside an explicit configuration transaction with automatic rollback on any step failure.",
+    "body": "## Context\nH3C Comware devices support candidate configuration and commit/rollback.\nPartial application of multi-command changes has caused production outages.\n\n## Decision\n1. Open a configuration transaction before any write.\n2. Apply ordered command batches.\n3. On any CLI error, issue rollback and abort the change request.\n4. Commit only after all batches succeed and post-checks pass.\n\n## Consequences\n- Longer change windows for large batches.\n- Requires device support for candidate config (Comware 7+).\n- Enables safe multi-intent NCR execution (e.g. port + ACL).",
+    "body_format": "markdown"
+  },
+  "scope": {
+    "systems": ["h3c-comware", "ncr-orchestrator"],
+    "modules": ["transaction-executor", "cli-session"]
+  },
+  "lifecycle": {
+    "proposed_at": "2025-03-01T00:00:00Z",
+    "accepted_at": "2025-03-15T00:00:00Z",
+    "accepted_by": "network-arch-board"
+  },
+  "source": {
+    "kind": "adr",
+    "path": "docs/adr/ADR-0042-h3c-transaction.md",
+    "repo": "network-automation"
+  },
+  "metadata": {
+    "tags": ["h3c", "transaction", "rollback", "safety"],
+    "owners": ["netops-platform"]
+  },
+  "evidence": [
+    {
+      "type": "document",
+      "reference": "docs/adr/ADR-0042-h3c-transaction.md",
+      "description": "Accepted ADR body"
+    },
+    {
+      "type": "meeting",
+      "reference": "arch-board-2025-03-15",
+      "description": "Architecture board acceptance"
+    }
+  ],
+  "relationships": [
+    {"type": "constrains", "target": "DES-0018", "note": "Error handling must honor transaction boundary"},
+    {"type": "implemented_by", "target": "IMP-0024", "note": "Transaction executor"},
+    {"type": "verified_by", "target": "TST-0031", "note": "Rollback integration test"}
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "ADR-0099",
+  "type": "ADR",
+  "title": "Candidate: Async Pre-Check Before Transaction",
+  "project": "network-automation",
+  "status": "PROPOSED",
+  "trust_tier": 3,
+  "content": {
+    "summary": "Proposal to run read-only pre-checks asynchronously before opening a configuration transaction to reduce lock time on devices.",
+    "body": "## Proposal\n- Phase 1: parallel show commands (interface status, existing ACL).\n- Phase 2: open transaction only if pre-checks pass.\n\n## Open questions\n- Stale read risk between pre-check and lock.\n- Whether pre-check failures should block or warn.",
+    "body_format": "markdown"
+  },
+  "scope": {
+    "systems": ["ncr-orchestrator", "h3c-comware"],
+    "modules": ["precheck", "transaction-executor"]
+  },
+  "source": {
+    "kind": "adr",
+    "path": "docs/adr/ADR-0099-async-precheck.md",
+    "repo": "network-automation"
+  },
+  "metadata": {
+    "tags": ["h3c", "precheck", "candidate"],
+    "owners": ["netops-platform"]
+  },
+  "evidence": [
+    {
+      "type": "document",
+      "reference": "docs/adr/ADR-0099-async-precheck.md",
+      "description": "Draft ADR"
+    }
+  ],
+  "relationships": [
+    {"type": "related_to", "target": "ADR-0042", "note": "Would wrap the transaction entry path"}
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "DES-0018",
+  "type": "DESIGN",
+  "title": "H3C CLI Error Handling Design",
+  "project": "network-automation",
+  "status": "ACCEPTED",
+  "trust_tier": 1,
+  "content": {
+    "summary": "Classify H3C CLI responses into SUCCESS, RETRYABLE, FATAL; FATAL always triggers transaction rollback.",
+    "body": "## Error classes\n- SUCCESS: prompt returned, no %Error\n- RETRYABLE: transient timeout, session drop (max 2 retries)\n- FATAL: syntax error, permission denied, hardware fault\n\n## Mapping\nFATAL and exhausted RETRYABLE map to change-request failure and full rollback per ADR-0042.",
+    "body_format": "markdown"
+  },
+  "scope": {
+    "systems": ["h3c-comware"],
+    "modules": ["cli-session", "error-classifier"]
+  },
+  "source": {
+    "kind": "design",
+    "path": "docs/design/DES-0018-cli-errors.md",
+    "repo": "network-automation"
+  },
+  "metadata": {
+    "tags": ["h3c", "cli", "error-handling"],
+    "owners": ["netops-platform"]
+  },
+  "evidence": [
+    {
+      "type": "document",
+      "reference": "docs/design/DES-0018-cli-errors.md",
+      "description": "Design specification"
+    }
+  ],
+  "relationships": [
+    {"type": "constrained_by", "target": "ADR-0042", "note": "Must trigger rollback on FATAL"},
+    {"type": "implemented_by", "target": "IMP-0024", "note": "Classifier used by executor"}
+  ]
+}

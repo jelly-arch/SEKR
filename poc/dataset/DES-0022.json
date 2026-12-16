@@ -1,0 +1,34 @@
+{
+  "id": "DES-0022",
+  "type": "DESIGN",
+  "title": "Firewall Rule Intent Payload (NC017)",
+  "project": "network-automation",
+  "status": "ACCEPTED",
+  "trust_tier": 1,
+  "content": {
+    "summary": "Defines the structured payload for NC017 Add Firewall Rules intents, including zone pair, address objects, and service.",
+    "body": "## Intent code\nNC017 — Add Firewall Rules\n\n## Required fields\n- device (CMDB id)\n- rules[]: src_zone, dst_zone, src, dst, service, action\n\n## Notes\nZone candidates come from CMDB device capabilities.\nExecution may be combined with NC025 in a parent NCR; each intent still follows its device-specific safety policy.",
+    "body_format": "markdown"
+  },
+  "scope": {
+    "systems": ["ncr-orchestrator", "firewall-cmdb"],
+    "modules": ["nc017-intent"]
+  },
+  "source": {
+    "kind": "design",
+    "path": "docs/design/DES-0022-nc017-payload.md",
+    "repo": "network-automation"
+  },
+  "metadata": {
+    "tags": ["nc017", "firewall", "intent"],
+    "owners": ["netops-platform"]
+  },
+  "evidence": [
+    {
+      "type": "document",
+      "reference": "docs/design/DES-0022-nc017-payload.md",
+      "description": "Intent payload design"
+    }
+  ],
+  "relationships": []
+}
