@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sekr.dev/schemas/publishing.schema.json",
+  "title": "SEKR Publishing Document Contract",
+  "description": "Platform-agnostic document payload pushed to Knowledge Platforms via Adapter.",
+  "type": "object",
+  "required": ["document_id", "knowledge_type", "project_id", "title", "status", "trust_tier", "content", "metadata", "checksum"],
+  "additionalProperties": false,
+  "properties": {
+    "document_id": {
+      "type": "string",
+      "description": "Must equal SEKR knowledge id. Stable across platforms."
+    },
+    "knowledge_type": { "type": "string" },
+    "project_id": { "type": "string" },
+    "title": { "type": "string" },
+    "status": { "type": "string" },
+    "trust_tier": { "type": "integer", "enum": [1, 2, 3] },
+    "content": { "type": "string", "description": "Markdown or plain text body for indexing" },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "type": "string" },
+        "source_path": { "type": "string" },
+        "source_revision": { "type": "string" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "system": { "type": "string" },
+        "subsystem": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "target"],
+        "properties": {
+          "type": { "type": "string" },
+          "target": { "type": "string" }
+        }
+      }
+    },
+    "checksum": {
+      "type": "string",
+      "description": "sha256 of normalized content used for idempotent upsert"
+    }
+  }
+}
