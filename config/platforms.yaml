@@ -1,0 +1,34 @@
+# Knowledge platform adapter configuration (PoC)
+# Capabilities marked true must be proven by tests, not assumed from product claims.
+
+platforms:
+  file:
+    enabled: true
+    adapter: publishing.adapters.file_adapter.FileAdapter
+    options:
+      root: poc/results/file_index
+    notes: Local file-based adapter for offline verification and Outbox testing.
+
+  weknora:
+    enabled: false
+    adapter: publishing.adapters.weknora.WeKnoraAdapter
+    options: {}
+    notes: Pending PoC evaluation.
+
+  ragflow:
+    enabled: false
+    adapter: publishing.adapters.ragflow.RAGFlowAdapter
+    options: {}
+    notes: Pending PoC evaluation.
+
+  anythingllm:
+    enabled: false
+    adapter: publishing.adapters.anythingllm.AnythingLLMAdapter
+    options: {}
+    notes: Pending PoC evaluation.
+
+  onyx:
+    enabled: false
+    adapter: publishing.adapters.onyx.OnyxAdapter
+    options: {}
+    notes: Future candidate.
